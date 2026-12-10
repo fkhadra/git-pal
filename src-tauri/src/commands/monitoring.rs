@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{sync::atomic::Ordering, time::Duration};
 
 use tauri::{Manager, State};
 
@@ -48,6 +48,10 @@ pub(super) fn start_monitoring(app_handle: &tauri::AppHandle) {
                 let Some(requests) = state.handle_pr_monitor().await else {
                     return;
                 };
+
+                if state.auto_review_paused.load(Ordering::Relaxed) {
+                    return;
+                }
 
                 // retried until marked ready or unlabeled, dropped once no longer requested
                 let retries: Vec<_> = state
