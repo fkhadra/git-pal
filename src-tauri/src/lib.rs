@@ -14,8 +14,8 @@ use tauri_plugin_log::{Target, TargetKind};
 use commands::review::{refresh_review_badge, start_review_cleanup};
 use git_pal_job_runner::JobKind;
 use window::{
-    RUNNING_MENU_ID, ReviewActivity, TRAY_ICON, TRAY_ID, WAITING_MENU_ID, on_app_start, show_app,
-    show_review, show_settings, tray_menu,
+    PAUSE_MENU_ID, RUNNING_MENU_ID, ReviewActivity, TRAY_ICON, TRAY_ID, WAITING_MENU_ID,
+    on_app_start, show_app, show_review, show_settings, toggle_auto_review, tray_menu,
 };
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -103,6 +103,7 @@ pub fn run() {
                             log::error!("Tray -> failed to show reviews. {}", err)
                         });
                     }
+                    PAUSE_MENU_ID => toggle_auto_review(app),
                     "settings" => {
                         show_settings(app).unwrap_or_else(|err| {
                             log::error!("Tray -> failed to show settings. {}", err)

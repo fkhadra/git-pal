@@ -1,4 +1,4 @@
-use std::{fmt::Debug, str::FromStr};
+use std::{fmt::Debug, str::FromStr, sync::atomic::Ordering};
 #[cfg(target_os = "macos")]
 use std::{sync::Mutex, time::Duration};
 
@@ -24,6 +24,8 @@ const REVIEW_WINDOW_LABEL: &str = "Review";
 pub const TRAY_ID: &str = "main";
 pub const RUNNING_MENU_ID: &str = "running";
 pub const WAITING_MENU_ID: &str = "waiting";
+pub const PAUSE_MENU_ID: &str = "pause";
+const PAUSE_SIGN: &str = "⏸";
 
 #[cfg(not(target_os = "macos"))]
 pub const TRAY_ICON: &str = "icons/tray.png";
@@ -145,18 +147,46 @@ pub fn tray_menu(app: &AppHandle, activity: &ReviewActivity) -> tauri::Result<Me
         builder = builder.separator();
     }
 
+    let pause_label = if is_auto_review_paused(app) {
+        "Resume auto-review"
+    } else {
+        "Pause auto-review"
+    };
+
     builder
         .text("show", "Show Git Pal")
         .separator()
         .text("reviews", "Reviews")
+        .text(PAUSE_MENU_ID, pause_label)
         .text("settings", "Settings")
         .text("quit", "Quit Git Pal")
         .build()
 }
 
+fn is_auto_review_paused(app: &AppHandle) -> bool {
+    app.state::<AppState>()
+        .auto_review_paused
+        .load(Ordering::Relaxed)
+}
+
+pub fn toggle_auto_review(app: &AppHandle) {
+    app.state::<AppState>()
+        .auto_review_paused
+        .fetch_not(Ordering::Relaxed);
+
+    crate::commands::review::refresh_review_badge(app);
+}
+
 /// Waiting reviews as the tray title and the Dock badge, a running agent marks the tray icon.
 pub fn show_review_activity(app: &AppHandle, activity: &ReviewActivity) {
     let label = (activity.waiting > 0).then(|| activity.waiting.to_string());
+
+    // the pause sign takes the count's place in the tray only
+    let title = if is_auto_review_paused(app) {
+        Some(PAUSE_SIGN.to_string())
+    } else {
+        label.clone()
+    };
 
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         if let Err(err) = tray_menu(app, activity).and_then(|menu| tray.set_menu(Some(menu))) {
@@ -164,11 +194,11 @@ pub fn show_review_activity(app: &AppHandle, activity: &ReviewActivity) {
         }
 
         #[cfg(target_os = "macos")]
-        spin_tray(tray, activity.running > 0, label.clone());
+        spin_tray(tray, activity.running > 0, title);
 
         // Windows has no tray title
         #[cfg(not(target_os = "macos"))]
-        if let Err(err) = tray.set_title(label.as_deref()) {
+        if let Err(err) = tray.set_title(title.as_deref()) {
             log::warn!("Unable to set the tray title: {}", err);
         }
     }

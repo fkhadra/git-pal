@@ -2,7 +2,7 @@ use std::{
     collections::{HashMap, HashSet},
     env, fs,
     path::PathBuf,
-    sync::{self, Mutex},
+    sync::{self, Mutex, atomic::AtomicBool},
 };
 
 use git_pal_agent::AgentStore;
@@ -82,6 +82,7 @@ pub struct AppState {
     pub skipped_auto_reviews: Mutex<HashSet<GetSavedReviewRequest>>,
     /// Auto reviews the viewer assigned themself to, unassigned if they don't finish
     pub claimed_reviews: Mutex<HashSet<GetSavedReviewRequest>>,
+    pub auto_review_paused: AtomicBool,
     pub pending_update: Mutex<Option<PendingUpdate>>,
     app_dir: PathBuf,
 }
@@ -116,6 +117,7 @@ impl AppState {
             requested_review: Mutex::new(None),
             skipped_auto_reviews: Mutex::new(HashSet::new()),
             claimed_reviews: Mutex::new(HashSet::new()),
+            auto_review_paused: AtomicBool::new(false),
             pending_update: Mutex::new(None),
         }
     }
