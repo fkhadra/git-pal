@@ -170,9 +170,16 @@ fn is_auto_review_paused(app: &AppHandle) -> bool {
 }
 
 pub fn toggle_auto_review(app: &AppHandle) {
-    app.state::<AppState>()
+    let was_paused = app
+        .state::<AppState>()
         .auto_review_paused
         .fetch_not(Ordering::Relaxed);
+
+    if was_paused {
+        log::info!("Auto review resumed");
+    } else {
+        log::info!("Auto review paused");
+    }
 
     crate::commands::review::refresh_review_badge(app);
 }
