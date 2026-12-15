@@ -44,6 +44,12 @@ fn validate(input: &ReviewTemplateInput) -> Result<ReviewTemplateInput> {
         .map(str::trim)
         .filter(|g| !g.is_empty());
 
+    let approval_comment = input
+        .approval_comment
+        .as_deref()
+        .map(str::trim)
+        .filter(|c| !c.is_empty());
+
     Ok(ReviewTemplateInput {
         name: name.to_string(),
         content: input.content.clone(),
@@ -59,6 +65,7 @@ fn validate(input: &ReviewTemplateInput) -> Result<ReviewTemplateInput> {
         auto_approve: input.auto_approve,
         auto_approve_max_risk: input.auto_approve_max_risk,
         require_green_ci: input.require_green_ci,
+        approval_comment: approval_comment.map(str::to_string),
     })
 }
 
@@ -98,7 +105,7 @@ async fn clear_default(tx: &mut Transaction<'_, Sqlite>) -> Result<()> {
 impl CodeReviewStore {
     pub async fn list_templates(&self) -> Result<Vec<ReviewTemplate>> {
         let rows = sqlx::query_as::<_, ReviewTemplate>(
-            "SELECT id, name, content, matcher, is_default, skills, risk_guidelines, auto_review, skip_labels, skip_approved, claim_for_team, override_repository, auto_approve, auto_approve_max_risk, require_green_ci, position, created_at, updated_at \
+            "SELECT id, name, content, matcher, is_default, skills, risk_guidelines, auto_review, skip_labels, skip_approved, claim_for_team, override_repository, auto_approve, auto_approve_max_risk, require_green_ci, approval_comment, position, created_at, updated_at \
              FROM review_templates ORDER BY position, id",
         )
         .fetch_all(&self.pool)
@@ -109,7 +116,7 @@ impl CodeReviewStore {
 
     pub async fn get_template(&self, id: i64) -> Result<Option<ReviewTemplate>> {
         let row = sqlx::query_as::<_, ReviewTemplate>(
-            "SELECT id, name, content, matcher, is_default, skills, risk_guidelines, auto_review, skip_labels, skip_approved, claim_for_team, override_repository, auto_approve, auto_approve_max_risk, require_green_ci, position, created_at, updated_at \
+            "SELECT id, name, content, matcher, is_default, skills, risk_guidelines, auto_review, skip_labels, skip_approved, claim_for_team, override_repository, auto_approve, auto_approve_max_risk, require_green_ci, approval_comment, position, created_at, updated_at \
              FROM review_templates WHERE id = ?",
         )
         .bind(id)
@@ -129,8 +136,8 @@ impl CodeReviewStore {
         }
 
         let row = sqlx::query(
-            "INSERT INTO review_templates (name, content, matcher, is_default, skills, risk_guidelines, auto_review, skip_labels, skip_approved, claim_for_team, override_repository, auto_approve, auto_approve_max_risk, require_green_ci, position, created_at, updated_at) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position) + 1, 0) FROM review_templates), ?, ?) \
+            "INSERT INTO review_templates (name, content, matcher, is_default, skills, risk_guidelines, auto_review, skip_labels, skip_approved, claim_for_team, override_repository, auto_approve, auto_approve_max_risk, require_green_ci, approval_comment, position, created_at, updated_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position) + 1, 0) FROM review_templates), ?, ?) \
              RETURNING id",
         )
         .bind(&input.name)
@@ -147,6 +154,7 @@ impl CodeReviewStore {
         .bind(input.auto_approve)
         .bind(serde_json::to_string(&input.auto_approve_max_risk)?)
         .bind(input.require_green_ci)
+        .bind(&input.approval_comment)
         .bind(&now)
         .bind(&now)
         .fetch_one(&mut *tx)
@@ -173,7 +181,7 @@ impl CodeReviewStore {
 
         sqlx::query(
             "UPDATE review_templates \
-             SET name = ?, content = ?, matcher = ?, is_default = ?, skills = ?, risk_guidelines = ?, auto_review = ?, skip_labels = ?, skip_approved = ?, claim_for_team = ?, override_repository = ?, auto_approve = ?, auto_approve_max_risk = ?, require_green_ci = ?, updated_at = ? WHERE id = ?",
+             SET name = ?, content = ?, matcher = ?, is_default = ?, skills = ?, risk_guidelines = ?, auto_review = ?, skip_labels = ?, skip_approved = ?, claim_for_team = ?, override_repository = ?, auto_approve = ?, auto_approve_max_risk = ?, require_green_ci = ?, approval_comment = ?, updated_at = ? WHERE id = ?",
         )
         .bind(&input.name)
         .bind(&input.content)
@@ -189,6 +197,7 @@ impl CodeReviewStore {
         .bind(input.auto_approve)
         .bind(serde_json::to_string(&input.auto_approve_max_risk)?)
         .bind(input.require_green_ci)
+        .bind(&input.approval_comment)
         .bind(now())
         .bind(id)
         .execute(&mut *tx)
@@ -287,6 +296,7 @@ mod tests {
             auto_approve: false,
             auto_approve_max_risk: RiskLevel::Minimal,
             require_green_ci: true,
+            approval_comment: None,
             position: id,
             created_at: String::new(),
             updated_at: String::new(),
@@ -329,12 +339,14 @@ mod tests {
             auto_approve: false,
             auto_approve_max_risk: RiskLevel::Minimal,
             require_green_ci: true,
+            approval_comment: Some("  ".into()),
         };
 
         assert_eq!(validate(&input(" A ", Some("  "))).unwrap().matcher, None);
         assert_eq!(validate(&input(" A ", None)).unwrap().name, "A");
         assert_eq!(validate(&input("A", None)).unwrap().skills, ["lint"]);
         assert_eq!(validate(&input("A", None)).unwrap().risk_guidelines, None);
+        assert_eq!(validate(&input("A", None)).unwrap().approval_comment, None);
         assert!(validate(&input("", None)).is_err());
         assert!(validate(&input("A", Some("("))).is_err());
 

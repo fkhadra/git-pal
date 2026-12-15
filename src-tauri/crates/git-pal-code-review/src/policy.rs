@@ -59,6 +59,8 @@ pub struct Policy {
     pub max_risk: RiskLevel,
     pub require_green_ci: bool,
     pub skip_paths: Vec<String>,
+    /// The template's, `None` for the default comment
+    pub approval_comment: Option<String>,
 }
 
 fn glob(pattern: &str) -> Result<Glob, globset::Error> {
@@ -113,6 +115,7 @@ fn from_template(template: &ReviewTemplate, source: Option<PolicySource>) -> Pol
         max_risk: template.auto_approve_max_risk,
         require_green_ci: template.require_green_ci,
         skip_paths: vec![],
+        approval_comment: template.approval_comment.clone(),
     }
 }
 
@@ -132,6 +135,7 @@ fn from_repo(repo: &RepoPolicy) -> Policy {
         max_risk: approve.max_risk.unwrap_or(RiskLevel::Minimal),
         require_green_ci: approve.require_green_ci.unwrap_or(true),
         skip_paths: approve.skip_paths.clone(),
+        approval_comment: None,
     }
 }
 
@@ -161,6 +165,7 @@ fn merge(template: &ReviewTemplate, repo: &RepoPolicy) -> Policy {
             }),
         require_green_ci: template.require_green_ci || approve.require_green_ci == Some(true),
         skip_paths: approve.skip_paths.clone(),
+        approval_comment: template.approval_comment.clone(),
     }
 }
 
@@ -202,6 +207,7 @@ mod tests {
             auto_approve: true,
             auto_approve_max_risk: RiskLevel::Medium,
             require_green_ci: false,
+            approval_comment: None,
             position: 0,
             created_at: String::new(),
             updated_at: String::new(),

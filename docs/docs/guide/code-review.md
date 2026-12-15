@@ -51,6 +51,7 @@ Click **Manage templates…** at the bottom of the reviews list to create one:
 | Auto-approve | Approves [clean reviews](#auto-approve) without asking |
 | Max risk | Highest risk auto-approved: minimal (default), low or medium |
 | Require green CI | Auto-approves only once CI checks pass |
+| Comment | Posted with auto approvals. `{risk}` is the risk level, `{reasons}` its reasons as a list, `{note}` mentions an overridden [policy](#repository-policy). Empty posts `Approved automatically by Git Pal{note}, {risk} risk:` then the reasons |
 | Override repository preferences | Ignores the repository's [policy](#repository-policy), approvals mention it. Off by default |
 
 Drag templates to reorder them. **Auto** picks the template used last time on that pull request, else the first one whose matcher accepts the repository, else the default one, else the built-in instructions.

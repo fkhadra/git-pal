@@ -340,6 +340,8 @@ pub struct ReviewTemplate {
     #[sqlx(json)]
     pub auto_approve_max_risk: RiskLevel,
     pub require_green_ci: bool,
+    /// Auto approval comment, `{risk}`, `{reasons}` and `{note}` are replaced
+    pub approval_comment: Option<String>,
     pub position: i64,
     pub created_at: String,
     pub updated_at: String,
@@ -363,4 +365,5 @@ pub struct ReviewTemplateInput {
     pub auto_approve: bool,
     pub auto_approve_max_risk: RiskLevel,
     pub require_green_ci: bool,
+    pub approval_comment: Option<String>,
 }

@@ -34,9 +34,13 @@ interface FormValues {
   autoApprove: boolean;
   autoApproveMaxRisk: RiskLevel;
   requireGreenCi: boolean;
+  approvalComment: string;
 }
 
 const DEFAULT_SKIP_LABELS = ["do not merge", "do not review"];
+
+const DEFAULT_APPROVAL_COMMENT =
+  "Approved automatically by Git Pal{note}, {risk} risk:\n{reasons}";
 
 // high would approve whatever the risk
 const MAX_RISKS: { value: RiskLevel; label: string }[] = [
@@ -112,6 +116,7 @@ function toFormValues(
     autoApprove: template?.autoApprove ?? false,
     autoApproveMaxRisk: template?.autoApproveMaxRisk ?? "minimal",
     requireGreenCi: template?.requireGreenCi ?? true,
+    approvalComment: template?.approvalComment ?? "",
   };
 }
 
@@ -149,6 +154,7 @@ export function TemplateForm({
           ...values,
           matcher: values.matcher || null,
           riskGuidelines: values.riskGuidelines || null,
+          approvalComment: values.approvalComment || null,
         },
       });
       onSaved(saved);
@@ -334,6 +340,23 @@ export function TemplateForm({
                 label="Require green CI"
                 hint="Approve only once CI checks pass"
               />
+              <div className="col-span-3 grid grid-cols-subgrid items-start">
+                <span />
+                <span className="pt-1.5 text-sm">Comment</span>
+                <div className="flex flex-col gap-1">
+                  <Textarea
+                    aria-label="Approval comment"
+                    rows={3}
+                    className="resize-y"
+                    placeholder={DEFAULT_APPROVAL_COMMENT}
+                    {...register("approvalComment")}
+                  />
+                  <span className="text-xs text-muted-foreground">
+                    {"{risk}"} is the risk level, {"{reasons}"} its reasons as a
+                    list, {"{note}"} mentions an overridden repository policy.
+                  </span>
+                </div>
+              </div>
             </>
           )}
           {(autoReview || autoApprove) && (

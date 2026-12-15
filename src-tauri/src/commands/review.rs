@@ -304,8 +304,6 @@ pub async fn review_pull_request(
 
 const REVIEWED_TITLE: &str = "Agent Review";
 
-const AUTO_APPROVAL_BODY: &str = "Approved automatically by Git Pal";
-
 const OVERRIDDEN_NOTE: &str = " (repository policy overridden)";
 
 /// Approves the saved review when it qualifies, failures only skip it.
@@ -381,16 +379,11 @@ async fn try_auto_approve(
         .risk
         .as_ref()
         .ok_or_else(|| anyhow!("Risk not assessed"))?;
-    let reasons = risk.reasons.iter().map(|reason| format!("- {reason}"));
     let note = match policy.source {
         Some(PolicySource::Overridden) => OVERRIDDEN_NOTE,
         _ => "",
     };
-    let heading = format!("{AUTO_APPROVAL_BODY}{note}, {} risk:", risk.level.label());
-    let body = std::iter::once(heading)
-        .chain(reasons)
-        .collect::<Vec<_>>()
-        .join("\n");
+    let body = review::approval_comment(policy.approval_comment.as_deref(), risk, note);
 
     state
         .github_client

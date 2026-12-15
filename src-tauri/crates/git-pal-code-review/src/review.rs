@@ -229,6 +229,27 @@ pub fn approval_blocker(
     None
 }
 
+const DEFAULT_APPROVAL_COMMENT: &str =
+    "Approved automatically by Git Pal{note}, {risk} risk:\n{reasons}";
+
+/// The auto approval comment with its placeholders replaced, `{reasons}` last so reasons can't inject one.
+pub fn approval_comment(template: Option<&str>, risk: &Risk, note: &str) -> String {
+    let reasons = risk
+        .reasons
+        .iter()
+        .map(|reason| format!("- {reason}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    template
+        .unwrap_or(DEFAULT_APPROVAL_COMMENT)
+        .replace("{note}", note)
+        .replace("{risk}", risk.level.label())
+        .replace("{reasons}", &reasons)
+        .trim_end()
+        .to_string()
+}
+
 fn normalize_label(label: &str) -> String {
     label
         .chars()
@@ -444,5 +465,26 @@ mod tests {
         .unwrap();
 
         assert_eq!(risk.factors[0].kind, RiskFactorKind::Unknown);
+    }
+
+    #[test]
+    fn approval_comment_fills_placeholders() {
+        let low = Risk {
+            reasons: vec!["Docs only".into(), "{note}".into()],
+            ..risk(RiskLevel::Low)
+        };
+
+        assert_eq!(
+            approval_comment(None, &low, " (overridden)"),
+            "Approved automatically by Git Pal (overridden), low risk:\n- Docs only\n- {note}"
+        );
+        assert_eq!(
+            approval_comment(Some("LGTM, {risk}"), &low, ""),
+            "LGTM, low"
+        );
+        assert_eq!(
+            approval_comment(None, &risk(RiskLevel::Minimal), ""),
+            "Approved automatically by Git Pal, minimal risk:"
+        );
     }
 }
